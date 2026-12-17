@@ -5,6 +5,7 @@ import com.pipeline.model.ProcessingResult;
 import com.pipeline.model.Transaction;
 import com.pipeline.observer.TransactionListener;
 import com.pipeline.stage.PipelineStage;
+import com.pipeline.stage.RetryingStage;
 import com.pipeline.stage.StageChain;
 
 import java.util.ArrayList;
@@ -88,9 +89,25 @@ public class TransactionPipeline {
     public static class Builder {
         private final List<PipelineStage> stages = new ArrayList<>();
         private final List<TransactionListener> listeners = new ArrayList<>();
+        private RetryPolicy defaultRetryPolicy = RetryPolicy.none();
 
         public Builder addStage(PipelineStage stage) {
             stages.add(Objects.requireNonNull(stage, "Stage must not be null"));
+            return this;
+        }
+
+        public Builder addStage(PipelineStage stage, RetryPolicy retryPolicy) {
+            Objects.requireNonNull(stage, "Stage must not be null");
+            Objects.requireNonNull(retryPolicy, "Retry policy must not be null");
+            if (stage instanceof RetryingStage) {
+                throw new IllegalArgumentException("Stage is already wrapped in a RetryingStage");
+            }
+            stages.add(new RetryingStage(stage, retryPolicy));
+            return this;
+        }
+
+        public Builder retryPolicy(RetryPolicy retryPolicy) {
+            this.defaultRetryPolicy = Objects.requireNonNull(retryPolicy, "Retry policy must not be null");
             return this;
         }
 
@@ -100,7 +117,14 @@ public class TransactionPipeline {
         }
 
         public TransactionPipeline build() {
-            return new TransactionPipeline(stages, listeners);
+            List<PipelineStage> resolvedStages = defaultRetryPolicy.hasRetries()
+                    ? stages.stream()
+                            .map(stage -> stage instanceof RetryingStage
+                                    ? stage
+                                    : (PipelineStage) new RetryingStage(stage, defaultRetryPolicy))
+                            .toList()
+                    : stages;
+            return new TransactionPipeline(resolvedStages, listeners);
         }
     }
 }

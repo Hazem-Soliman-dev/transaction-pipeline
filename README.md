@@ -17,6 +17,7 @@ Transaction -> [Validation] -> [Fraud Check] -> [Discount] -> [Execution] -> Pro
 
 * **Chain of Responsibility (`stage`):** Each `PipelineStage` processes a transaction and decides whether to short-circuit (reject) or delegate to `StageChain.proceed()`.
 * **Strategy & Functional Interfaces (`rule`):** Validation and business rules are pluggable via `@FunctionalInterface` (`TransactionRule`), supporting both dedicated classes and inline lambdas.
+* **Decorator (`stage`):** `RetryingStage` wraps stages with a configurable `RetryPolicy` (fixed or exponential backoff with optional jitter) to handle transient (`retryable`) failures without re-executing upstream stages.
 * **Observer (`observer`):** Decouples post-processing side effects (logging, auditing, alerts) via `TransactionListener`.
 * **Builder (`engine`):** Fluent API for assembling immutable pipeline instances.
 * **Modern Java (21+):** Uses `record` for immutable DTOs, `sealed interface` for exhaustive result handling (`Approved`, `Rejected`, `Failed`), and **Virtual Threads** for high-throughput batch processing.
@@ -38,7 +39,9 @@ TransactionPipeline pipeline = TransactionPipeline.builder()
     )))
     .addStage(new FraudCheckStage())
     .addStage(new DiscountStage(new BigDecimal("0.05")))
-    .addStage(new ExecutionStage())
+    .addStage(new ExecutionStage(), RetryPolicy.exponentialWithJitter(
+        3, Duration.ofMillis(100), 2.0, Duration.ofSeconds(2)
+    ))
     .addListener(result -> System.out.println("[AUDIT] " + result))
     .build();
 
@@ -60,5 +63,5 @@ mvn clean test
 - [x] Core architecture & interfaces
 - [x] Pipeline execution engine & Virtual Threads batching
 - [x] Concrete stages & business rules (`Validation`, `Fraud`, `Discount`)
-- [ ] Retry mechanism for transient (`retryable`) failures
+- [x] Retry mechanism for transient (`retryable`) failures
 - [ ] Comprehensive JUnit 5 test suite
