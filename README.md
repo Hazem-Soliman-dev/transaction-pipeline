@@ -59,6 +59,6 @@ mvn clean test
 ## Roadmap
 - [x] Core architecture & interfaces
 - [x] Pipeline execution engine & Virtual Threads batching
-- [ ] Concrete stages & business rules (`Validation`, `Fraud`, `Discount`)
+- [x] Concrete stages & business rules (`Validation`, `Fraud`, `Discount`)
 - [ ] Retry mechanism for transient (`retryable`) failures
 - [ ] Comprehensive JUnit 5 test suite

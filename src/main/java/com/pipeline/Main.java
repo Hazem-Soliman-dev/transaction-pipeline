@@ -3,6 +3,14 @@ package com.pipeline;
 import com.pipeline.engine.TransactionPipeline;
 import com.pipeline.model.ProcessingResult;
 import com.pipeline.model.Transaction;
+import com.pipeline.rule.DailyLimitRule;
+import com.pipeline.rule.PositiveAmountRule;
+import com.pipeline.rule.RequiredFieldsRule;
+import com.pipeline.rule.SupportedCurrencyRule;
+import com.pipeline.stage.DiscountStage;
+import com.pipeline.stage.ExecutionStage;
+import com.pipeline.stage.FraudCheckStage;
+import com.pipeline.stage.ValidationStage;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -11,21 +19,15 @@ import java.util.List;
 public class Main {
     public static void main(String[] args) {
         TransactionPipeline pipeline = TransactionPipeline.builder()
-                // Temporary inline validation stage
-                .addStage((tx, next) -> {
-                    if (tx.amount().compareTo(BigDecimal.ZERO) <= 0) {
-                        return new ProcessingResult.Rejected(tx.id(), "Amount must be positive");
-                    }
-                    return next.proceed(tx);
-                })
-                // Temporary inline 5% discount stage
-                .addStage((tx, next) -> {
-                    BigDecimal discounted = tx.amount().multiply(new BigDecimal("0.95"));
-                    Transaction updated = new Transaction(
-                            tx.id(), tx.accountId(), discounted, tx.currency(), tx.timestamp()
-                    );
-                    return next.proceed(updated);
-                })
+                .addStage(new ValidationStage(List.of(
+                        new RequiredFieldsRule(),
+                        new PositiveAmountRule(),
+                        new SupportedCurrencyRule(),
+                        new DailyLimitRule(new BigDecimal("10000"))
+                )))
+                .addStage(new FraudCheckStage())
+                .addStage(new DiscountStage(new BigDecimal("0.05")))
+                .addStage(new ExecutionStage())
                 // Audit listener
                 .addListener(result -> System.out.println("[AUDIT] " + formatResult(result)))
                 .build();
