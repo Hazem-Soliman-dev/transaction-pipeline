@@ -64,4 +64,4 @@ mvn clean test
 - [x] Pipeline execution engine & Virtual Threads batching
 - [x] Concrete stages & business rules (`Validation`, `Fraud`, `Discount`)
 - [x] Retry mechanism for transient (`retryable`) failures
-- [ ] Comprehensive JUnit 5 test suite
+- [x] Comprehensive JUnit 5 test suite
